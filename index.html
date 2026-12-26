@@ -25,9 +25,13 @@ nav{display:flex;gap:6px;overflow-x:auto;margin-top:12px}nav button{white-space:
 nav .on{background:var(--ink);color:var(--bg)}
 .plate{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:0 8px;font:600 13px/22px Unbounded,system-ui;background:#fff;color:#111}
 .ok{color:var(--ok);font-weight:600}
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-pane>svg,.leaflet-tile-container,.leaflet-zoom-box,.leaflet-layer{position:absolute;left:0;top:0}
+.leaflet-container{overflow:hidden;touch-action:none;position:relative;z-index:0;background:var(--line)}.leaflet-container img,.leaflet-container svg{max-width:none!important;max-height:none!important}
+.leaflet-tile{visibility:hidden;user-select:none;-webkit-user-drag:none}.leaflet-tile-loaded{visibility:inherit}.leaflet-zoom-animated{transform-origin:0 0}.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s}.leaflet-tooltip{position:absolute;background:#fff;color:#111;border-radius:6px;padding:0 6px;font-size:12px;white-space:nowrap;pointer-events:none}
 </style>
 </head>
 <body><main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
 const KEY='ustaos-demo';
 let S={user:null,tab:0,stock:true,
@@ -52,12 +56,148 @@ const SHOPS=[{n:'Usta Motors',y:41.285,x:69.204,r:4.9,all:1},{n:'AvtoLider',y:41
 function list(arr,key,fmt){return arr.length?arr.map((x,i)=>box(`<div class="row"><span>${esc(x[0])}<br><b>${fmt(x[1])}</b></span>${btn('O‘chirish','del:'+key+':'+i)}</div>`)).join(''):'<p>Hozircha bo‘sh. Quyidan qo‘shing.</p>'}
 function adder(key,a,b,type){return box(inp('a',a)+inp('b',b,type)+btn('Qo‘shish','add:'+key,'main'))}
 
+let form={},busy=false;
+const L=(uz,ru)=>S.lang=='ru'?ru:S.lang=='en'&&D[uz.trim()]?D[uz.trim()][1]+(uz.endsWith(' ')?' ':''):uz;
+const RU={client:['Клиент','Найти автосервис и записаться'],master:['Мастер','Работы, цены и склад'],owner:['Владелец сервиса','Отчёт, сотрудники и управление']};
+const left=()=>Math.max(0,Math.ceil((pend.at+60000-Date.now())/1000));
+const rsText=()=>S.lang=='en'?(left()?'New code in '+left()+' s':'Send a new code'):left()?L('Yangi kod: '+left()+' soniyadan keyin','Новый код через '+left()+' сек.'):L('Yangi kod yuborish','Отправить новый код');
+function tick(){const b=document.getElementById('rs');if(b&&pend){b.textContent=rsText();b.disabled=left()>0}}
+setInterval(tick,1000);
+function send(u){if(busy)return;busy=true;
+ const done=demo=>{pend={u,demo,at:Date.now(),tries:0};busy=false;draw()};
+ api('send-code',{phone:u.phone}).then(()=>done()).catch(()=>done(String(1000+Math.floor(Math.random()*9000))))}
+const D=Object.fromEntries(`Mijoz|Клиент|Customer
+Usta|Мастер|Mechanic
+Ustaxona egasi|Владелец сервиса|Workshop owner
+Ustaxona topish va navbatga yozilish|Найти сервис и записаться|Find a workshop and book
+Ishlar, narxlar va ombor|Работы, цены и склад|Jobs, prices and stock
+Hisobot, xodimlar va boshqaruv|Отчёт, сотрудники и управление|Reports, staff and management
+Kim sifatida kirasiz?|Кто вы?|Who are you?
+Tasdiqlash kodi|Код подтверждения|Verification code
+Demo rejim, SMS yuborilmaydi. Kodingiz: |Демо-режим, SMS не отправляется. Ваш код: |Demo mode, no SMS is sent. Your code: 
+Kod Telegram botga yuborildi. Botda /start bosib, raqamingizni ulashing.|Код отправлен в Telegram-бот. Нажмите /start и поделитесь номером.|Code sent to the Telegram bot. Press /start and share your number.
+4 xonali kod|Код из 4 цифр|4-digit code
+Tasdiqlash|Подтвердить|Confirm
+Raqamni o‘zgartirish|Изменить номер|Change number
+Ro‘yxatdan o‘tish|Регистрация|Sign up
+Ismingiz|Ваше имя|Your name
+Telefon raqami|Номер телефона|Phone number
+Mashina raqami|Номер машины|Car number
+Ustaxona nomi|Название сервиса|Workshop name
+Qaysi ustaxonada ishlaysiz?|В каком сервисе вы работаете?|Which workshop do you work at?
+Kod olish|Получить код|Get code
+Orqaga|Назад|Back
+Hamma maydonni to‘ldiring.|Заполните все поля.|Fill in all fields.
+Raqamni to‘liq yozing: +998 va 9 ta raqam.|Введите номер полностью: +998 и 9 цифр.|Enter the full number: +998 and 9 digits.
+Kod noto‘g‘ri.|Неверный код.|Wrong code.
+4 ta raqam yozing.|Введите 4 цифры.|Enter 4 digits.
+Urinishlar tugadi. Yangi kod oling.|Попытки закончились. Получите новый код.|No attempts left. Get a new code.
+Ustaxonalar|Сервисы|Workshops
+Yozilish|Запись|Book
+Mening buyurtmalarim|Мои заказы|My orders
+Hisobot|Отчёт|Report
+Xodimlar|Сотрудники|Staff
+Tariflar|Тарифы|Plans
+Yordamchi|Помощник|Assistant
+Ishlar|Работы|Jobs
+Narxlar|Цены|Prices
+Ombor|Склад|Stock
+Sozlamalar|Настройки|Settings
+Hammasi|Все|All
+24 soat|24 часа|24 hours
+Eng yaqin|Ближайшие|Nearest
+Reyting|Рейтинг|Rating
+Sxematik xarita. Ko‘k nuqta: siz.|Схема. Синяя точка: вы.|Schematic map. Blue dot: you.
+Joylashuvimni aniqlash|Определить моё местоположение|Find my location
+Aniq manzilni xaritada ochish|Открыть адрес на карте|Open the address in maps
+Joylashuv aniqlanmadi. Masofalar shahar markazidan hisoblangan.|Местоположение не найдено. Расстояния от центра города.|Location not found. Distances are from the city centre.
+Avval bepul sinov muddati.|Сначала бесплатный пробный период.|Free trial first.
+Oddiy|Базовый|Basic
+O‘rta|Средний|Standard
+To‘liq|Полный|Full
+Tanlash|Выбрать|Choose
+Tanlangan|Выбран|Selected
+Navbatga yozilish|Записаться|Book a slot
+Buyurtma yo‘q. “Yozilish” bo‘limidan vaqt tanlang.|Заказов нет. Выберите время в разделе «Запись».|No orders. Pick a time under “Book”.
+Ustaxonani baholang|Оцените сервис|Rate the workshop
+Bahoyingiz qabul qilindi.|Оценка принята.|Rating saved.
+Navbatga yozildingiz.|Вы записаны.|You are booked.
+Bo‘sh vaqt qolmagan.|Свободного времени нет.|No free time left.
+Navbatda|В очереди|Waiting
+Ta’mirlanmoqda|В ремонте|In repair
+Tayyor|Готово|Ready
+Ishni boshlash|Начать работу|Start job
+Tayyor deb belgilash|Отметить готовым|Mark ready
+Moy almashtirish|Замена масла|Oil change
+Tormoz kolodkasi|Тормозные колодки|Brake pads
+Diagnostika|Диагностика|Diagnostics
+Motor moyi 4L|Моторное масло 4 л|Engine oil 4L
+Havo filtri|Воздушный фильтр|Air filter
+Motorist|Моторист|Engine mechanic
+O‘chirish|Удалить|Delete
+Yoqish|Включить|Turn on
+Hozircha bo‘sh. Quyidan qo‘shing.|Пока пусто. Добавьте ниже.|Empty. Add below.
+Qo‘shish|Добавить|Add
+Ish nomi|Название работы|Job name
+Narxi, so‘m|Цена, сум|Price, UZS
+Qism nomi|Название детали|Part name
+Soni|Количество|Quantity
+Ism|Имя|Name
+Vazifasi|Должность|Position
+Nomi|Название|Title
+Izoh|Примечание|Note
+Ikkala maydonni to‘ldiring.|Заполните оба поля.|Fill in both fields.
+Bajarilgan ishlar tushumi|Выручка за выполненные работы|Revenue from finished jobs
+Ombor bo‘limi|Раздел склада|Stock section
+Yoqilgan|Включён|On
+O‘chirilgan|Выключен|Off
+O‘z bo‘limingizni qo‘shing|Добавьте свой раздел|Add your own section
+Masalan: Qarzlar, Asboblar|Например: Долги, Инструменты|E.g. Debts, Tools
+Bo‘lim qo‘shish|Добавить раздел|Add section
+Bo‘limni o‘chirish|Удалить раздел|Delete section
+Boshqa nom kiriting.|Введите другое название.|Use another name.
+Omborda kam qolgan qism yo‘q.|Все детали в достатке.|No parts running low.
+Navbatda kutayotgan mashinalar:|Машин в очереди:|Cars waiting:
+Kam qolgan qismlar:|Заканчиваются:|Running low:
+Bosh sahifa|Главная|Home
+Akkaunt|Аккаунт|Account
+Yordam|Помощь|Help
+Ko‘k nuqta: siz. © OpenStreetMap|Синяя точка: вы. © OpenStreetMap|Blue dot: you. © OpenStreetMap
+Bog‘lanish|Связаться|Contact us
+Ilova haqida|О приложении|About
+Chiqish|Выйти|Log out
+Saqlash|Сохранить|Save
+Saqlandi.|Сохранено.|Saved.
+Til|Язык|Language
+Mavzu|Тема|Theme
+Yorug‘|Светлая|Light
+Qorong‘i|Тёмная|Dark
+Akkauntni o‘chirish|Удалить аккаунт|Delete account
+Ha, hammasini o‘chirish|Да, удалить всё|Yes, delete everything
+Ro‘yxatdan o‘tib, kabinetdagi bo‘limlarni tanlang. Kod kelmasa, 1 daqiqadan keyin qayta so‘rang.|Зарегистрируйтесь и выберите раздел. Если кода нет, запросите снова через минуту.|Sign up and pick a section. If no code arrives, ask again after a minute.
+UstaOS demo. Ma’lumotlar shu brauzerda saqlanadi.|Демо UstaOS. Данные хранятся в этом браузере.|UstaOS demo. Data is stored in this browser.`.split('\n').map(l=>{const p=l.split('|');return[p[0].trim(),[p[1].trim(),p[2].trim()]]}));
+const RX=[[/so‘m/g,'сум','UZS'],[/^(.*), soat (.*)$/,'$1, $2','$1, $2'],[/^(.*) kabineti$/,'Кабинет: $1','$1 account'],[/^(.*) dona$/,'$1 шт.','$1 pcs'],[/^Tayyor: (\d+) ta, jarayonda: (\d+) ta$/,'Готово: $1, в работе: $2','Ready: $1, in progress: $2'],[/^Usta Motors, bo‘sh vaqtlar:$/,'Usta Motors, свободное время:','Usta Motors, free times:'],[/24 soat ochiq/,'круглосуточно','open 24 hours'],[/^(.*) \/ oy$/,'$1 / мес','$1 / month'],[/^Mijozga xabar: “(.*) mashinangiz tayyor” .*$/,'Клиенту: «ваша машина $1 готова» (если бот подключён).','To customer: “your car $1 is ready” (if the bot is connected).']];
+function T(t,i){const k=t.trim();if(D[k])return t.replace(k,D[k][i]);const m=k.match(/^(.*?)(: .*сум|: .*UZS|: .*so‘m)$/);if(m&&D[m[1]])t=D[m[1]][i]+m[2];for(const r of RX)t=t.replace(r[0],r[i+1]);return D[t]?D[t][i]:t}
+function translate(){if(!S.lang||S.lang=='uz')return;const i=S.lang=='ru'?0:1,w=document.createTreeWalker(app,4);let n;while(n=w.nextNode())n.textContent=T(n.textContent,i);app.querySelectorAll('[placeholder]').forEach(e=>{e.placeholder=T(e.placeholder,i);e.setAttribute('aria-label',e.placeholder)})}
+let menu=false,page=null,sure=false;
+const PAGES={acc:'Akkaunt',set:'Sozlamalar',help:'Yordam',about:'Ilova haqida'};
+const langs=()=>[['uz','O‘zbekcha'],['ru','Русский'],['en','English']].map(l=>btn(l[1],'lang:'+l[0],(S.lang||'uz')==l[0]?'on':'')).join(' ');
+function header(){return '<div class="row"><button data-a="menu" aria-label="Menu" aria-expanded="'+menu+'">☰</button><b>UstaOS</b></div>'+(menu?'<nav style="flex-direction:column">'+btn('Bosh sahifa','go:')+Object.entries(PAGES).filter(p=>S.user||p[0]!='acc').map(p=>btn(p[1],'go:'+p[0])).join('')+(S.user?btn('Chiqish','out'):'')+'</nav>':'')}
+function pageView(){const u=S.user;let h='';
+ if(page=='acc'&&u)h=box('<input id="an" aria-label="Ismingiz" value="'+esc(u.name)+'"><input id="as" aria-label="'+(u.role=='client'?'Mashina raqami':'Ustaxona nomi')+'" value="'+esc(u.car||u.shop)+'"><p>'+esc(u.phone)+'</p>'+btn('Saqlash','save','main'))+box(btn(sure?'Ha, hammasini o‘chirish':'Akkauntni o‘chirish','wipe'));
+ if(page=='set')h=box('<p>Til</p>'+langs())+box('<p>Mavzu</p>'+btn('Yorug‘','theme:light')+' '+btn('Qorong‘i','theme:dark'));
+ if(page=='help')h=box('<p>Ro‘yxatdan o‘tib, kabinetdagi bo‘limlarni tanlang. Kod kelmasa, 1 daqiqadan keyin qayta so‘rang.</p>')+box('<p>Bog‘lanish</p><a style="color:inherit;font-weight:600" href="tel:+998941379006">+998 94 137 90 06</a>');
+ if(page=='about')h=box('<p>UstaOS demo. Ma’lumotlar shu brauzerda saqlanadi.</p>');
+ return '<h2>'+PAGES[page]+'</h2>'+(msg?box('<span class="ok">'+esc(msg)+'</span>'):'')+h+btn('Orqaga','go:')}
 function register(){
- if(pend)return '<h1>Tasdiqlash kodi</h1><p>'+(pend.demo?'Demo rejim. Kodingiz: '+pend.demo:'Kod Telegram botga yuborildi. Botda /start bosib, raqamingizni ulashing.')+'</p>'+box(inp('code','4 xonali kod','tel')+btn('Tasdiqlash','code','main'))+btn('Orqaga','back');
- if(!role)return '<h1>UstaOS</h1><p>Kim sifatida kirasiz?</p>'+Object.entries(ROLES).map(([k,r])=>btn(r[0]+`<small>${r[1]}</small>`,'role:'+k,'role')).join('');
- return `<h1>${ROLES[role][0]}</h1><p>Ro‘yxatdan o‘tish</p>`+box(inp('name','Ismingiz')+inp('phone','Telefon raqami','tel')+
- (role=='client'?inp('car','Mashina raqami'):inp('shop',role=='owner'?'Ustaxona nomi':'Qaysi ustaxonada ishlaysiz?'))+
- btn('Kabinetni ochish','reg','main'))+btn('Orqaga','role:')}
+ const lang=langs();
+ const info=k=>S.lang=='ru'?RU[k]:ROLES[k];
+ if(pend)return lang+'<h1>'+L('Tasdiqlash kodi','Код подтверждения')+'</h1><p>'+esc(pend.u.phone)+'</p><p>'+(pend.demo?L('Demo rejim, SMS yuborilmaydi. Kodingiz: ','Демо-режим, SMS не отправляется. Ваш код: ')+pend.demo:L('Kod Telegram botga yuborildi. Botda /start bosib, raqamingizni ulashing.','Код отправлен в Telegram-бот. Нажмите /start и поделитесь номером.'))+'</p>'+box('<input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="4" placeholder="'+L('4 xonali kod','Код из 4 цифр')+'" aria-label="'+L('4 xonali kod','Код из 4 цифр')+'">'+btn(L('Tasdiqlash','Подтвердить'),'code','main')+'<button id="rs" data-a="resend" '+(left()?'disabled':'')+'>'+rsText()+'</button>')+btn(L('Raqamni o‘zgartirish','Изменить номер'),'back');
+ if(!role)return lang+'<h1>UstaOS</h1><p>'+L('Kim sifatida kirasiz?','Кто вы?')+'</p>'+Object.keys(ROLES).map(k=>btn(info(k)[0]+`<small>${info(k)[1]}</small>`,'role:'+k,'role')).join('');
+ const f=(id,ph,type='text',d='')=>`<input id="${id}" type="${type}" value="${esc(form[id]||d)}" placeholder="${ph}" aria-label="${ph}">`;
+ return lang+`<h1>${info(role)[0]}</h1><p>${L('Ro‘yxatdan o‘tish','Регистрация')}</p>`+box(f('name',L('Ismingiz','Ваше имя'))+f('phone',L('Telefon raqami','Номер телефона'),'tel','+998')+
+ (role=='client'?f('car',L('Mashina raqami','Номер машины')):f('shop',role=='owner'?L('Ustaxona nomi','Название сервиса'):L('Qaysi ustaxonada ishlaysiz?','В каком сервисе вы работаете?')))+
+ btn(L('Kod olish','Получить код'),'reg','main'))+btn(L('Orqaga','Назад'),'role:')}
 
 const orderCard=(o,i,staff)=>box(`<div class="row"><span class="plate">${esc(o.car)}</span><span class="${o.st==2?'ok':''}">${ST[o.st]}</span></div><p>${esc(o.job)}, soat ${o.time}</p>`+
  (staff?`<p>${esc(o.name)}, ${esc(o.phone.slice(0,4))} •• ••• •• ${esc(o.phone.slice(-2))}</p>`+(o.st<2?btn(o.st?'Tayyor deb belgilash':'Ishni boshlash','next:'+i,'main'):''):''));
@@ -68,7 +208,7 @@ const views={
   let L=SHOPS.filter(s=>F!=1||s.all);if(F==2)L.sort((a,b)=>km(a)-km(b));if(F==3)L.sort((a,b)=>rank(b)-rank(a));
   const X=x=>(x-69.17)/.18*320,Y=y=>(41.39-y)/.18*200;
   const map=`<svg viewBox="0 0 320 200" width="100%" role="img" aria-label="Toshkent sxematik xaritasi"><path d="M0 70L320 95M110 0L150 200M0 180L320 30" stroke="var(--line)" stroke-width="8" fill="none"/>${L.map(s=>`<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="7" fill="var(--brass)"/><text x="${X(s.x)}" y="${Y(s.y)-11}" text-anchor="middle" font-size="11" fill="currentColor">${s.n}</text>`).join('')}<circle cx="${X(me[1])}" cy="${Y(me[0])}" r="6" fill="#2b7fff"/></svg>`;
-  return '<nav>'+['Hammasi','24 soat','Eng yaqin','Reyting'].map((n,i)=>btn(n,'f:'+i,F==i?'on':'')).join('')+'</nav>'+box(map+'<p>Sxematik xarita. Ko‘k nuqta: siz.</p>'+btn('Joylashuvimni aniqlash','geo'))+L.map(s=>box(`<div class="row"><b>${s.n}</b><span>★ ${rank(s).toFixed(1)}</span></div><p>${km(s).toFixed(1)} km, ${s.all?'24 soat ochiq':'09:00–19:00'}</p><a style="color:inherit" href="https://maps.google.com/?q=${s.y},${s.x}" target="_blank" rel="noopener">Aniq manzilni xaritada ochish</a>`)).join('')},
+  return '<nav>'+['Hammasi','24 soat','Eng yaqin','Reyting'].map((n,i)=>btn(n,'f:'+i,F==i?'on':'')).join('')+'</nav>'+box('<div id="map" style="height:280px;border-radius:10px"></div><template id="sx">'+map+'</template><p>Ko‘k nuqta: siz. © OpenStreetMap</p>'+btn('Joylashuvimni aniqlash','geo'))+L.map(s=>box(`<div class="row"><b>${s.n}</b><span>★ ${rank(s).toFixed(1)}</span></div><p>${km(s).toFixed(1)} km, ${s.all?'24 soat ochiq':'09:00–19:00'}</p><a style="color:inherit" href="https://maps.google.com/?q=${s.y},${s.x}" target="_blank" rel="noopener">Aniq manzilni xaritada ochish</a>`)).join('')},
  Tariflar:()=>'<p>Avval bepul sinov muddati.</p>'+[['Oddiy',50000],['O‘rta',75000],['To‘liq',100000]].map((p,i)=>box(`<div class="row"><span>${p[0]}<br><b>${sum(p[1])} / oy</b></span>${btn(S.plan==i?'Tanlangan':'Tanlash','plan:'+i)}</div>`)).join(''),
  Yozilish:()=>box(`<select id="job" aria-label="Xizmat">${S.prices.map(p=>`<option value="${esc(p[0])}">${esc(p[0])}: ${sum(p[1])}</option>`).join('')}</select><p>Usta Motors, bo‘sh vaqtlar:</p><select id="time" aria-label="Vaqt">${['09:00','11:00','14:00','16:30','18:00'].filter(t=>!S.orders.some(o=>o.time==t&&o.st<2)).map(t=>`<option>${t}</option>`).join('')}</select>${btn('Navbatga yozilish','book','main')}`),
  'Mening buyurtmalarim':()=>S.orders.map((o,i)=>o.phone==S.user.phone?orderCard(o,i)+(o.st==2?box('<p>Ustaxonani baholang</p>'+[1,2,3,4,5].map(n=>btn(n+' ★','rate:'+n,S.rate==n?'on':'')).join(' ')):''):'').join('')||'<p>Buyurtma yo‘q. “Yozilish” bo‘limidan vaqt tanlang.</p>',
@@ -93,33 +233,52 @@ function cabinet(){
  return `<div class="row"><div><h1>${esc(u.shop||u.name)}</h1><p>${ROLES[u.role][0]} kabineti</p></div>${btn('Chiqish','out')}</div><nav>${tabs.map((n,i)=>btn(esc(n),'tab:'+i,i==S.tab?'on':'')).join('')}</nav>${msg?box('<span class="ok">'+esc(msg)+'</span>'):''}<h2>${esc(t)}</h2>${body}`}
 
 const api=(n,d)=>fetch('/api/'+n,{method:'POST',body:JSON.stringify(d)}).then(r=>{if(!r.ok)throw 0;return r.json()});
-function draw(){app.innerHTML=S.user?cabinet():register();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+let M=null,spot=false;
+function showMap(){if(M){M.remove();M=null}const el=document.getElementById('map');if(!el)return;
+ const plain=()=>{el.style.height='auto';el.innerHTML=document.getElementById('sx').innerHTML};
+ const G=window.L;if(!G)return plain();
+ let ok=false;const m=M=G.map(el,{zoomControl:false,attributionControl:false}).setView(me,spot?13:11);
+ G.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).on('tileload',()=>ok=true).on('tileerror',()=>{if(!ok&&M===m){m.remove();M=null;plain()}}).addTo(m);
+ SHOPS.filter(x=>F!=1||x.all).forEach(x=>G.circleMarker([x.y,x.x],{radius:9,color:'#10273a',weight:2,fillColor:'#e0a526',fillOpacity:1}).addTo(m).bindTooltip(x.n,{permanent:true,direction:'top'}));
+ G.circleMarker(me,{radius:7,color:'#fff',fillColor:'#2b7fff',fillOpacity:1}).addTo(m)}
+function draw(){document.documentElement.lang=S.lang||'uz';if(S.theme)document.documentElement.dataset.theme=S.theme;app.innerHTML=header()+(page?pageView():S.user?cabinet():register());translate();showMap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 
 app.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;
  const [a,k,i]=b.dataset.a.split(':');msg='';
  const title=()=>app.querySelector('h2').textContent;
+ if(!S.user)app.querySelectorAll('input[id]').forEach(x=>{if(x.id!='code')form[x.id]=x.value});
+ if(a=='menu')menu=!menu;
+ if(a=='go')page=k||null,menu=false,sure=false;
+ if(a=='theme')S.theme=k;
+ if(a=='save'){const n=val('an'),x=val('as');if(!n||!x)return alertBox(T('Ikkala maydonni to‘ldiring.',S.lang=='ru'?0:1));const u=S.user;S.orders.forEach(o=>{if(o.phone==u.phone&&u.role=='client')o.name=n,o.car=x});u.name=n;u[u.role=='client'?'car':'shop']=x;msg='Saqlandi.'}
+ if(a=='wipe'){if(!sure)sure=true;else{try{localStorage.removeItem(KEY)}catch(e){}S.orders=S.orders.filter(o=>o.phone!=S.user.phone);S.user=null;role=null;page=null;sure=false;form={}}}
+ if(a=='lang')S.lang=k;
  if(a=='role')role=k||null;
- if(a=='reg'){const u={role,name:val('name'),phone:val('phone'),car:role=='client'?val('car'):'',shop:role=='client'?'':val('shop')};
-  if(!u.name||!u.phone||!(u.car||u.shop))return alertBox('Hamma maydonni to‘ldiring.');
-  api('send-code',{phone:u.phone}).then(()=>{pend={u};draw()}).catch(()=>{pend={u,demo:String(1000+Math.floor(Math.random()*9000))};draw()});return}
+ if(a=='reg'){const u={role,name:val('name'),phone:val('phone').replace(/[\s()-]/g,''),car:role=='client'?val('car'):'',shop:role=='client'?'':val('shop')};
+  if(!u.name||!(u.car||u.shop))return alertBox(L('Hamma maydonni to‘ldiring.','Заполните все поля.'));
+  if(!/^\+998\d{9}$/.test(u.phone))return alertBox(L('Raqamni to‘liq yozing: +998 va 9 ta raqam.','Введите номер полностью: +998 и 9 цифр.'));
+  send(u);return}
+ if(a=='resend'){if(!left())send(pend.u);return}
  if(a=='back')pend=null;
- if(a=='code'){const c=val('code'),ok=()=>{S.user=pend.u;S.tab=0;pend=null;draw()},no=()=>alertBox('Kod noto‘g‘ri.');
-  if(pend.demo)c==pend.demo?ok():no();else api('verify',{phone:pend.u.phone,code:c}).then(d=>{token=d.token;ok()}).catch(no);return}
- if(a=='out'){S.user=null;role=null}
+ if(a=='code'){const c=val('code'),p=pend,ok=()=>{if(pend!==p)return;S.user=p.u;S.tab=0;pend=null;form={};draw()},no=()=>alertBox(L('Kod noto‘g‘ri.','Неверный код.'));
+  if(!/^\d{4}$/.test(c))return alertBox(L('4 ta raqam yozing.','Введите 4 цифры.'));
+  if(++p.tries>5)return alertBox(L('Urinishlar tugadi. Yangi kod oling.','Попытки закончились. Получите новый код.'));
+  if(p.demo)c==p.demo?ok():no();else api('verify',{phone:p.u.phone,code:c}).then(d=>{token=d.token;ok()}).catch(no);return}
+ if(a=='out'){S.user=null;role=null;page=null;menu=false}
  if(a=='tab')S.tab=+k;
  if(a=='f')F=+k;
  if(a=='rate')S.rate=+k,msg='Bahoyingiz qabul qilindi.';
  if(a=='plan')S.plan=+k;
- if(a=='geo'){const no=()=>alertBox('Joylashuv aniqlanmadi. Masofalar shahar markazidan hisoblangan.');if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];F=2;draw()},no);return}
+ if(a=='geo'){const no=()=>{msg='Joylashuv aniqlanmadi. Masofalar shahar markazidan hisoblangan.';draw();scrollTo(0,0)};if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];F=2;spot=true;draw()},no,{enableHighAccuracy:true,timeout:15000});return}
  if(a=='stock')S.stock=!S.stock,S.tab=99,draw(),S.tab=[...app.querySelectorAll('nav button')].length-1;
- if(a=='book'){const u=S.user;S.orders.push({car:u.car,name:u.name,phone:u.phone,job:val('job'),time:val('time'),st:0});S.tab=2;msg='Navbatga yozildingiz.'}
+ if(a=='book'){const u=S.user;if(!val('time'))return alertBox(S.lang=='ru'?'Свободного времени нет.':S.lang=='en'?'No free time left.':'Bo‘sh vaqt qolmagan.');S.orders.push({car:u.car,name:u.name,phone:u.phone,job:val('job'),time:val('time'),st:0});S.tab=2;msg='Navbatga yozildingiz.'}
  if(a=='next'){const o=S.orders[k];o.st++;if(o.st==2&&token)api('ready',{token,phone:o.phone,car:o.car}).catch(()=>{});if(o.st==2)msg='Mijozga xabar: “'+o.car+' mashinangiz tayyor” (bot ulangan bo‘lsa yuboriladi).'}
  if(a=='add'){const x=val('a'),y=val('b');if(!x||!y)return alertBox('Ikkala maydonni to‘ldiring.');(k=='x'?S.extra[title()]:S[k]).push([x,y])}
  if(a=='del')(k=='x'?S.extra[title()]:S[k]).splice(i,1);
  if(a=='sec'){const n=val('sec');if(!n||n in views||n in S.extra||n=='__proto__')return alertBox('Boshqa nom kiriting.');S.extra[n]=[]}
  if(a=='delsec'){delete S.extra[title()];S.tab=0}
  draw()};
-function alertBox(t){let p=document.getElementById('err');if(!p){p=document.createElement('p');p.id='err';p.setAttribute('role','alert');app.append(p)}p.textContent=t}
+function alertBox(t){if(S.lang=='ru'||S.lang=='en')t=T(t,S.lang=='ru'?0:1);let p=document.getElementById('err');if(!p){p=document.createElement('p');p.id='err';p.setAttribute('role','alert');app.append(p)}p.textContent=t}
 draw();
 try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 </script>
