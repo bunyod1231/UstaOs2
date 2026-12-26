@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>UstaOS demo</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="UstaOS demo: an Uzbek-language auto repair shop app prototype. Register as a customer, mechanic or workshop owner and get a separate cabinet with bookings, prices and an optional parts stock.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Onest:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#edf0f2;--card:#fff;--ink:#10273a;--mut:#5d7182;--line:#d5dde3;--brass:#e0a526;--ok:#1d7a55;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c1a26;--card:#142737;--ink:#eaf1f6;--mut:#9ab0c1;--line:#264053;--ok:#5fcf9f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1a26;--card:#142737;--ink:#eaf1f6;--mut:#9ab0c1;--line:#264053;--ok:#5fcf9f}
+*{box-sizing:inherit}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Onest,system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:20px 16px 40px}
+h1,h2{font-family:Unbounded,system-ui,sans-serif;font-weight:600;line-height:1.25;margin:0 0 6px}h1{font-size:24px}h2{font-size:16px;margin-top:20px}
+p{margin:4px 0;color:var(--mut)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;margin-top:8px}
+button{cursor:pointer;width:auto;font-weight:600}
+.main{background:var(--brass);border-color:var(--brass);color:#10273a;width:100%}
+.role{width:100%;text-align:left;border-left:5px solid var(--brass)}.role small{display:block;color:var(--mut);font-weight:400}
+nav{display:flex;gap:6px;overflow-x:auto;margin-top:12px}nav button{white-space:nowrap}
+nav .on{background:var(--ink);color:var(--bg)}
+.plate{display:inline-block;border:2px solid var(--ink);border-radius:6px;padding:0 8px;font:600 13px/22px Unbounded,system-ui;background:#fff;color:#111}
+.ok{color:var(--ok);font-weight:600}
+</style>
+</head>
+<body><main id="app"></main>
+<script>
+const KEY='ustaos-demo';
+let S={user:null,tab:0,stock:true,
+prices:[['Moy almashtirish',80000],['Tormoz kolodkasi',150000],['Diagnostika',100000]],
+parts:[['Motor moyi 4L',12],['Havo filtri',7]],
+staff:[['Aziz usta','Motorist']],
+orders:[{car:'01 A 777 AA',name:'Sardor',phone:'+998901234567',job:'Diagnostika',time:'10:00',st:0}],
+extra:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+const app=document.getElementById('app');
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sum=n=>Number(n).toLocaleString('ru-RU')+' so‘m';
+const ST=['Navbatda','Ta’mirlanmoqda','Tayyor'];
+const ROLES={client:['Mijoz','Ustaxona topish va navbatga yozilish'],master:['Usta','Ishlar, narxlar va ombor'],owner:['Ustaxona egasi','Hisobot, xodimlar va boshqaruv']};
+const box=h=>`<div class="box">${h}</div>`;
+const btn=(t,a,c='')=>`<button class="${c}" data-a="${a}">${t}</button>`;
+const inp=(id,ph,type='text')=>`<input id="${id}" type="${type}" placeholder="${ph}" aria-label="${ph}">`;
+const val=id=>document.getElementById(id).value.trim();
+let pend=null,token='',role=null,msg='',F=0,me=[41.311,69.279];
+const SHOPS=[{n:'Usta Motors',y:41.285,x:69.204,r:4.9,all:1},{n:'AvtoLider',y:41.365,x:69.288,r:4.7},{n:'Garaj 77',y:41.228,x:69.223,r:4.5},{n:'Tun Servis',y:41.320,x:69.320,r:4.6,all:1}];
+
+function list(arr,key,fmt){return arr.length?arr.map((x,i)=>box(`<div class="row"><span>${esc(x[0])}<br><b>${fmt(x[1])}</b></span>${btn('O‘chirish','del:'+key+':'+i)}</div>`)).join(''):'<p>Hozircha bo‘sh. Quyidan qo‘shing.</p>'}
+function adder(key,a,b,type){return box(inp('a',a)+inp('b',b,type)+btn('Qo‘shish','add:'+key,'main'))}
+
+function register(){
+ if(pend)return '<h1>Tasdiqlash kodi</h1><p>'+(pend.demo?'Demo rejim. Kodingiz: '+pend.demo:'Kod Telegram botga yuborildi. Botda /start bosib, raqamingizni ulashing.')+'</p>'+box(inp('code','4 xonali kod','tel')+btn('Tasdiqlash','code','main'))+btn('Orqaga','back');
+ if(!role)return '<h1>UstaOS</h1><p>Kim sifatida kirasiz?</p>'+Object.entries(ROLES).map(([k,r])=>btn(r[0]+`<small>${r[1]}</small>`,'role:'+k,'role')).join('');
+ return `<h1>${ROLES[role][0]}</h1><p>Ro‘yxatdan o‘tish</p>`+box(inp('name','Ismingiz')+inp('phone','Telefon raqami','tel')+
+ (role=='client'?inp('car','Mashina raqami'):inp('shop',role=='owner'?'Ustaxona nomi':'Qaysi ustaxonada ishlaysiz?'))+
+ btn('Kabinetni ochish','reg','main'))+btn('Orqaga','role:')}
+
+const orderCard=(o,i,staff)=>box(`<div class="row"><span class="plate">${esc(o.car)}</span><span class="${o.st==2?'ok':''}">${ST[o.st]}</span></div><p>${esc(o.job)}, soat ${o.time}</p>`+
+ (staff?`<p>${esc(o.name)}, ${esc(o.phone.slice(0,4))} •• ••• •• ${esc(o.phone.slice(-2))}</p>`+(o.st<2?btn(o.st?'Tayyor deb belgilash':'Ishni boshlash','next:'+i,'main'):''):''));
+
+const views={
+ Ustaxonalar:()=>{const km=s=>Math.hypot((s.y-me[0])*111,(s.x-me[1])*83);
+  const rank=s=>s.n=='Usta Motors'&&S.rate?(4.9*20+S.rate)/21:s.r;
+  let L=SHOPS.filter(s=>F!=1||s.all);if(F==2)L.sort((a,b)=>km(a)-km(b));if(F==3)L.sort((a,b)=>rank(b)-rank(a));
+  const X=x=>(x-69.17)/.18*320,Y=y=>(41.39-y)/.18*200;
+  const map=`<svg viewBox="0 0 320 200" width="100%" role="img" aria-label="Toshkent sxematik xaritasi"><path d="M0 70L320 95M110 0L150 200M0 180L320 30" stroke="var(--line)" stroke-width="8" fill="none"/>${L.map(s=>`<circle cx="${X(s.x)}" cy="${Y(s.y)}" r="7" fill="var(--brass)"/><text x="${X(s.x)}" y="${Y(s.y)-11}" text-anchor="middle" font-size="11" fill="currentColor">${s.n}</text>`).join('')}<circle cx="${X(me[1])}" cy="${Y(me[0])}" r="6" fill="#2b7fff"/></svg>`;
+  return '<nav>'+['Hammasi','24 soat','Eng yaqin','Reyting'].map((n,i)=>btn(n,'f:'+i,F==i?'on':'')).join('')+'</nav>'+box(map+'<p>Sxematik xarita. Ko‘k nuqta: siz.</p>'+btn('Joylashuvimni aniqlash','geo'))+L.map(s=>box(`<div class="row"><b>${s.n}</b><span>★ ${rank(s).toFixed(1)}</span></div><p>${km(s).toFixed(1)} km, ${s.all?'24 soat ochiq':'09:00–19:00'}</p><a style="color:inherit" href="https://maps.google.com/?q=${s.y},${s.x}" target="_blank" rel="noopener">Aniq manzilni xaritada ochish</a>`)).join('')},
+ Tariflar:()=>'<p>Avval bepul sinov muddati.</p>'+[['Oddiy',50000],['O‘rta',75000],['To‘liq',100000]].map((p,i)=>box(`<div class="row"><span>${p[0]}<br><b>${sum(p[1])} / oy</b></span>${btn(S.plan==i?'Tanlangan':'Tanlash','plan:'+i)}</div>`)).join(''),
+ Yozilish:()=>box(`<select id="job" aria-label="Xizmat">${S.prices.map(p=>`<option value="${esc(p[0])}">${esc(p[0])}: ${sum(p[1])}</option>`).join('')}</select><p>Usta Motors, bo‘sh vaqtlar:</p><select id="time" aria-label="Vaqt">${['09:00','11:00','14:00','16:30','18:00'].filter(t=>!S.orders.some(o=>o.time==t&&o.st<2)).map(t=>`<option>${t}</option>`).join('')}</select>${btn('Navbatga yozilish','book','main')}`),
+ 'Mening buyurtmalarim':()=>S.orders.map((o,i)=>o.phone==S.user.phone?orderCard(o,i)+(o.st==2?box('<p>Ustaxonani baholang</p>'+[1,2,3,4,5].map(n=>btn(n+' ★','rate:'+n,S.rate==n?'on':'')).join(' ')):''):'').join('')||'<p>Buyurtma yo‘q. “Yozilish” bo‘limidan vaqt tanlang.</p>',
+ Ishlar:()=>S.orders.map((o,i)=>orderCard(o,i,true)).join(''),
+ Narxlar:()=>list(S.prices,'prices',sum)+adder('prices','Ish nomi','Narxi, so‘m','number'),
+ Ombor:()=>list(S.parts,'parts',n=>esc(n)+' dona')+adder('parts','Qism nomi','Soni','number'),
+ Xodimlar:()=>list(S.staff,'staff',esc)+adder('staff','Ism','Vazifasi','text'),
+ Hisobot:()=>{const d=S.orders.filter(o=>o.st==2);const t=d.reduce((a,o)=>a+Number((S.prices.find(p=>p[0]==o.job)||[0,0])[1]),0);
+  return box(`<p>Bajarilgan ishlar tushumi</p><h1>${sum(t)}</h1><p>Tayyor: ${d.length} ta, jarayonda: ${S.orders.length-d.length} ta</p>`)},
+ Yordamchi:()=>{const w=S.orders.filter(o=>o.st==0).length,low=S.stock?S.parts.filter(p=>Number(p[1])<5):[];
+  return box('<p>Navbatda kutayotgan mashinalar: <b>'+w+'</b></p>')+box('<p>'+(low.length?'Kam qolgan qismlar: <b>'+low.map(p=>esc(p[0])).join(', ')+'</b>':'Omborda kam qolgan qism yo‘q.')+'</p>')},
+ Sozlamalar:()=>box(`<div class="row"><span>Ombor bo‘limi<br><b>${S.stock?'Yoqilgan':'O‘chirilgan'}</b></span>${btn(S.stock?'O‘chirish':'Yoqish','stock')}</div>`)+
+  '<h2>O‘z bo‘limingizni qo‘shing</h2>'+box(inp('sec','Masalan: Qarzlar, Asboblar')+btn('Bo‘lim qo‘shish','sec','main'))
+};
+
+function cabinet(){
+ const u=S.user,staff=u.role!='client';
+ let tabs=u.role=='client'?['Ustaxonalar','Yozilish','Mening buyurtmalarim']:[...(u.role=='owner'?['Hisobot','Xodimlar','Tariflar']:[]),'Yordamchi','Ishlar','Narxlar',...(S.stock?['Ombor']:[]),...Object.keys(S.extra),'Sozlamalar'];
+ if(S.tab>=tabs.length)S.tab=0;
+ const t=tabs[S.tab];
+ const body=staff&&Object.hasOwn(S.extra,t)?list(S.extra[t],'x',esc)+adder('x','Nomi','Izoh','text')+btn('Bo‘limni o‘chirish','delsec'):views[t]();
+ return `<div class="row"><div><h1>${esc(u.shop||u.name)}</h1><p>${ROLES[u.role][0]} kabineti</p></div>${btn('Chiqish','out')}</div><nav>${tabs.map((n,i)=>btn(esc(n),'tab:'+i,i==S.tab?'on':'')).join('')}</nav>${msg?box('<span class="ok">'+esc(msg)+'</span>'):''}<h2>${esc(t)}</h2>${body}`}
+
+const api=(n,d)=>fetch('/api/'+n,{method:'POST',body:JSON.stringify(d)}).then(r=>{if(!r.ok)throw 0;return r.json()});
+function draw(){app.innerHTML=S.user?cabinet():register();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+app.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;
+ const [a,k,i]=b.dataset.a.split(':');msg='';
+ const title=()=>app.querySelector('h2').textContent;
+ if(a=='role')role=k||null;
+ if(a=='reg'){const u={role,name:val('name'),phone:val('phone'),car:role=='client'?val('car'):'',shop:role=='client'?'':val('shop')};
+  if(!u.name||!u.phone||!(u.car||u.shop))return alertBox('Hamma maydonni to‘ldiring.');
+  api('send-code',{phone:u.phone}).then(()=>{pend={u};draw()}).catch(()=>{pend={u,demo:String(1000+Math.floor(Math.random()*9000))};draw()});return}
+ if(a=='back')pend=null;
+ if(a=='code'){const c=val('code'),ok=()=>{S.user=pend.u;S.tab=0;pend=null;draw()},no=()=>alertBox('Kod noto‘g‘ri.');
+  if(pend.demo)c==pend.demo?ok():no();else api('verify',{phone:pend.u.phone,code:c}).then(d=>{token=d.token;ok()}).catch(no);return}
+ if(a=='out'){S.user=null;role=null}
+ if(a=='tab')S.tab=+k;
+ if(a=='f')F=+k;
+ if(a=='rate')S.rate=+k,msg='Bahoyingiz qabul qilindi.';
+ if(a=='plan')S.plan=+k;
+ if(a=='geo'){const no=()=>alertBox('Joylashuv aniqlanmadi. Masofalar shahar markazidan hisoblangan.');if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(p=>{me=[p.coords.latitude,p.coords.longitude];F=2;draw()},no);return}
+ if(a=='stock')S.stock=!S.stock,S.tab=99,draw(),S.tab=[...app.querySelectorAll('nav button')].length-1;
+ if(a=='book'){const u=S.user;S.orders.push({car:u.car,name:u.name,phone:u.phone,job:val('job'),time:val('time'),st:0});S.tab=2;msg='Navbatga yozildingiz.'}
+ if(a=='next'){const o=S.orders[k];o.st++;if(o.st==2&&token)api('ready',{token,phone:o.phone,car:o.car}).catch(()=>{});if(o.st==2)msg='Mijozga xabar: “'+o.car+' mashinangiz tayyor” (bot ulangan bo‘lsa yuboriladi).'}
+ if(a=='add'){const x=val('a'),y=val('b');if(!x||!y)return alertBox('Ikkala maydonni to‘ldiring.');(k=='x'?S.extra[title()]:S[k]).push([x,y])}
+ if(a=='del')(k=='x'?S.extra[title()]:S[k]).splice(i,1);
+ if(a=='sec'){const n=val('sec');if(!n||n in views||n in S.extra||n=='__proto__')return alertBox('Boshqa nom kiriting.');S.extra[n]=[]}
+ if(a=='delsec'){delete S.extra[title()];S.tab=0}
+ draw()};
+function alertBox(t){let p=document.getElementById('err');if(!p){p=document.createElement('p');p.id='err';p.setAttribute('role','alert');app.append(p)}p.textContent=t}
+draw();
+try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+</script>
+</body>
+</html>
